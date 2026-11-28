@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>緯來日本台 節目表查詢</title>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--tx:#1d1d1b;--mut:#77756e;--bd:#e4e2da;--now:#d7263d;--nowbg:#fdecee;--rep:#b45309;--repbg:#fef3c7;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#222226;--tx:#f0efe9;--mut:#a09e96;--bd:#37373d;--now:#ff6b7d;--nowbg:#3a2226;--rep:#fbbf24;--repbg:#3b3012;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17171a;--card:#222226;--tx:#f0efe9;--mut:#a09e96;--bd:#37373d;--now:#ff6b7d;--nowbg:#3a2226;--rep:#fbbf24;--repbg:#3b3012;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.now{background:var(--card);border:2px solid var(--now);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.lbl{font-size:12px;font-weight:700;color:var(--now);letter-spacing:.05em}
+.lbl i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--now);margin-right:6px;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+.nm{font-size:22px;font-weight:800;margin:4px 0}
+.meta{font-size:13px;color:var(--mut)}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--repbg);color:var(--rep);margin-top:8px}
+.badge.no{background:transparent;border:1px solid var(--bd);color:var(--mut);font-weight:500}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.tabs button{flex:0 0 auto;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:7px 11px;font-size:13px;cursor:pointer}
+.tabs button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.leg{font-size:12px;color:var(--mut);margin:0 0 8px}
+.leg b{color:var(--rep)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+li{display:flex;gap:10px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--bd);border-left:4px solid transparent}
+li:last-child{border-bottom:0}
+li .t{font-variant-numeric:tabular-nums;color:var(--mut);width:46px;flex:none;font-size:14px}
+li .n{flex:1;font-size:15px}
+li.rep{border-left-color:var(--rep)}
+li.rep .n{color:var(--rep);font-weight:700}
+li .r{font-size:11px;font-weight:700;color:var(--rep);background:var(--repbg);border-radius:6px;padding:1px 6px;flex:none}
+li.now{background:var(--nowbg);border-left-color:var(--now)}
+li.now .t,li.now .n{color:var(--now);font-weight:800}
+.note{font-size:12px;color:var(--mut);margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>緯來日本台 節目表</h1>
+<p class="sub" id="clock">載入中…</p>
+<section class="now" id="now"></section>
+<div class="tabs" id="tabs"></div>
+<p class="leg"><b>琥珀色粗體＋左側色條</b>＝同名節目隔日（次一曆日）還會播出；<span style="color:var(--now);font-weight:700">紅色</span>＝現在播出</p>
+<ul id="list"></ul>
+<p class="note">節目表資料每天自動更新（來源：就是節目表），實際以電視台播出為準。「現在播出」依你開啟頁面時的台北時間即時計算。隔日重播以節目名稱比對（含集數），同名帶狀節目如《日本學問大》每天都有，可能是新的一集。</p>
+</main>
+<script>
+var DT=[],D=[],WK=["日","一","二","三","四","五","六"];
+function tp(){var o={};new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});return{d:o.year+"-"+o.month+"-"+o.day,m:(+o.hour%24)*60+ +o.minute,hm:(o.hour==="24"?"00":o.hour)+":"+o.minute}}
+function reps(d,n){if(d+1>=D.length)return null;return D[d+1].filter(function(e){return e.n===n}).map(function(e){return e.t})}
+function cur(n){var d=DT.indexOf(n.d);if(d<0)return null;var j=-1;D[d].forEach(function(e,k){if(e.m<=n.m)j=k});if(j<0){if(d===0)return null;d--;j=D[d].length-1}return{d:d,j:j}}
+var sel=0,tabsBuilt=false;
+function badge(r){return r===null?'<span class="badge no">隔日節目表尚未公布</span>':r.length?'<span class="badge">↻ 隔日重播 '+r.join("、")+'</span>':'<span class="badge no">隔日無重播</span>'}
+function render(){
+var n=tp();document.getElementById("clock").textContent="台北時間 "+n.d.replace(/-/g,"/")+" "+n.hm;
+var c=cur(n),box=document.getElementById("now");
+if(!c){box.innerHTML='<div class="lbl">現在播出</div><div class="nm">不在快照範圍內</div><div class="meta">此頁資料涵蓋 "+DT[0].slice(5).replace("-","/")+"–"+DT[DT.length-1].slice(5).replace("-","/")+"，請至緯來官網查看最新節目表。</div>'}
+else{var e=D[c.d][c.j],nx=D[c.d][c.j+1]||(D[c.d+1]&&D[c.d+1][0]),r=reps(c.d,e.n);
+box.innerHTML='<div class="lbl"><i></i>現在播出</div><div class="nm">'+e.n+'</div><div class="meta">'+e.t+" 開始"+(nx?"　接著 "+nx.t+"《"+nx.n+"》":"")+'</div>'+badge(r)}
+if(!tabsBuilt){var t=document.getElementById("tabs");DT.forEach(function(x,k){var b=document.createElement("button");b.textContent=x.slice(5).replace("-","/")+"（"+WK[new Date(x+"T00:00:00Z").getUTCDay()]+"）";b.onclick=function(){sel=k;render()};t.appendChild(b)});tabsBuilt=true;if(c)sel=c.d}
+Array.prototype.forEach.call(document.getElementById("tabs").children,function(b,k){b.className=k===sel?"on":""});
+document.getElementById("list").innerHTML=D[sel].map(function(e,k){var r=reps(sel,e.n),isn=c&&c.d===sel&&c.j===k,f=r&&r.length;return'<li class="'+(f?"rep ":"")+(isn?"now":"")+'"><span class="t">'+e.t+'</span><span class="n">'+e.n+'</span>'+(f?'<span class="r">隔日重播</span>':"")+"</li>"}).join("")}
+fetch("schedule.json",{cache:"no-cache"}).then(function(r){return r.json()}).then(function(j){DT=j.days.map(function(d){return d.date});D=j.days.map(function(d){return d.items.map(function(x){return{t:x[0],m:+x[0].slice(0,2)*60+ +x[0].slice(3),n:x[1]}})});render();setInterval(render,30000)}).catch(function(){document.getElementById("now").innerHTML='<div class="nm">無法載入節目表</div>'});
+</script>
+</body>
+</html>
